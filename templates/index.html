@@ -2,41 +2,129 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>RR Kabel - Adaptive QR & Barcode Scanner</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>RR Kabel - QR & Barcode Scanner</title>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+    }
     body {
-      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
-      padding: 14px; display: flex; justify-content: center;
+      min-height: 100dvh;
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-right: max(12px, env(safe-area-inset-right));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      padding-left: max(12px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: center;
     }
-    .app { width: 100%; max-width: 820px; display: grid; gap: 14px; align-content: start; }
+    .app {
+      width: 100%;
+      max-width: 820px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
     body.is-desktop .app { max-width: 960px; }
+
     .card {
-      background: #1e293b; border: 1px solid #334155; border-radius: 14px;
-      padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      width: 100%;
+      min-width: 0;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
     }
-    h1 { margin: 0 0 6px; font-size: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-    h2 { margin: 0 0 10px; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .sub { margin: 0; color: #94a3b8; font-size: 0.85rem; }
-    .grid-form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    body.is-desktop .grid-form { grid-template-columns: repeat(3, 1fr); }
-    @media (max-width: 520px) { .grid-form { grid-template-columns: 1fr; } }
-    .field { display: grid; gap: 4px; }
+    @media (min-width: 600px) { .card { padding: 18px; } }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.1rem, 4vw, 1.35rem);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sub { margin: 0; color: #94a3b8; font-size: 0.84rem; line-height: 1.4; }
+
+    .grid-form {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 481px) { .grid-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 901px) { .grid-form { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .field label { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
     .field label span.req { color: #f87171; }
+
     input[type="text"], input[type="number"], select {
-      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
-      background: #0f172a; color: #f8fafc; font-size: 16px;
+      width: 100%;
+      min-width: 0;
+      -webkit-appearance: none;
+      appearance: none;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 16px;
     }
-    input:disabled, select:disabled { opacity: 0.65; cursor: not-allowed; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+    input:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    @media (max-width: 480px) {
+      .btn-row.stack-mobile > button,
+      .btn-row.stack-mobile > label.file-btn {
+        width: 100%;
+      }
+    }
+
     button, .file-btn {
-      min-height: 44px; padding: 10px 14px; border-radius: 8px; border: none;
-      cursor: pointer; font-weight: 600; font-size: 0.9rem;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
     }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: #38bdf8; color: #0f172a; }
@@ -44,59 +132,103 @@
     .btn-secondary { background: #334155; color: #f8fafc; }
     .btn-danger { background: #ef4444; color: #fff; }
     input[type="file"] { display: none; }
+
     .status-pill {
-      display: inline-block; padding: 4px 10px; border-radius: 999px;
-      font-size: 0.75rem; font-weight: 700;
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
     }
     .pill-ok { background: #166534; color: #dcfce7; }
     .pill-warn { background: #92400e; color: #fef3c7; }
     .pill-info { background: #075985; color: #e0f2fe; }
     .pill-dev { background: #312e81; color: #e0e7ff; }
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #020617; min-height: 40px; }
+
+    #reader {
+      width: 100%;
+      max-width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #020617;
+    }
     .lock-msg {
-      padding: 12px; border-radius: 8px; background: #451a03; border: 1px solid #b45309;
-      color: #fde68a; font-size: 0.88rem; margin-bottom: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #451a03;
+      border: 1px solid #b45309;
+      color: #fde68a;
+      font-size: 0.86rem;
+      margin-bottom: 10px;
     }
     .box-pair {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;
-      padding: 12px; background: #0f172a; border-radius: 10px; border: 1px solid #334155;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 12px;
+      background: #0f172a;
+      border-radius: 10px;
+      border: 1px solid #334155;
     }
-    @media (max-width: 520px) { .box-pair { grid-template-columns: 1fr; } }
-    .pair-slot { display: grid; gap: 4px; }
-    .pair-label { font-size: 0.75rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
+    @media (min-width: 520px) { .box-pair { grid-template-columns: 1fr 1fr; } }
+
+    .pair-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .pair-label { font-size: 0.74rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
     .pair-val {
-      font-family: monospace; font-size: 0.92rem; padding: 8px 10px; border-radius: 6px;
-      background: #1e293b; border: 1px solid #334155; word-break: break-all; min-height: 38px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      word-break: break-all;
+      min-height: 40px;
     }
     .pair-val.filled { border-color: #22c55e; color: #86efac; }
+
     .toast {
-      padding: 10px 12px; border-radius: 8px; margin-top: 10px;
-      font-size: 0.88rem; display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-top: 10px;
+      font-size: 0.88rem;
+      display: none;
+      word-break: break-word;
     }
     .toast.show { display: block; }
     .toast-ok { background: #14532d; color: #dcfce7; border: 1px solid #22c55e; }
     .toast-err { background: #7f1d1d; color: #fee2e2; border: 1px solid #ef4444; }
-    .table-wrap { overflow-x: auto; margin-top: 10px; }
+
+    .table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { padding: 8px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
-    th { color: #94a3b8; font-weight: 600; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
+    th { color: #94a3b8; font-weight: 600; background: #0f172a; }
     .muted { color: #94a3b8; font-size: 0.82rem; }
-    label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #cbd5e1; cursor: pointer; }
+    label.chk { display: inline-flex; align-items: center; gap: 8px; font-size: 0.86rem; color: #cbd5e1; cursor: pointer; }
+    label.chk input { width: 18px; height: 18px; accent-color: #22c55e; }
   </style>
 </head>
 <body>
   <div class="app">
     <div class="card">
       <h1>
-        <span>QR & Barcode Data Collector</span>
+        <span>QR & Barcode Collector</span>
         <span id="deviceBadge" class="status-pill pill-dev">
-          {{ server_device.device_type }} · {{ server_device.os }} ({{ server_device.browser }})
+          {{ server_device.device_type }} · {{ server_device.os }}
         </span>
       </h1>
-      <p id="adaptHint" class="sub">Powered by Python Flask. Adapting camera & layout for your device...</p>
+      <p id="adaptHint" class="sub">Adapting layout & camera for your screen...</p>
     </div>
 
-    <!-- Step 1: Mandatory Fields -->
     <div class="card">
       <h2>
         <span>1. Mandatory Details</span>
@@ -122,44 +254,51 @@
           </div>
           <div class="field">
             <label>Billed QTY <span class="req">*</span></label>
-            <input id="f_billed" type="number" min="0" required placeholder="0" />
+            <input id="f_billed" type="number" inputmode="numeric" min="0" required placeholder="0" />
           </div>
           <div class="field">
             <label>Available QTY <span class="req">*</span></label>
-            <input id="f_avail" type="number" min="0" required placeholder="0" />
+            <input id="f_avail" type="number" inputmode="numeric" min="0" required placeholder="0" />
           </div>
           <div class="field">
             <label>Invoice Number <span class="req">*</span></label>
             <input id="f_invoice" type="text" required placeholder="Enter invoice number" />
           </div>
         </div>
-        <div class="btn-row">
+        <div class="btn-row stack-mobile">
           <button type="submit" id="saveMetaBtn" class="btn-primary">Save & Unlock Scanner</button>
           <button type="button" id="editMetaBtn" class="btn-secondary" onclick="unlockForm()" style="display:none;">Edit Details</button>
         </div>
       </form>
     </div>
 
-    <!-- Step 2: Scanner -->
     <div class="card">
       <h2>
         <span>2. Scan QR & Barcode</span>
         <span id="scanCountBadge" class="status-pill pill-info">0 Rows</span>
       </h2>
       <div id="lockNotice" class="lock-msg">Please save all mandatory details in Step 1 before scanning.</div>
+
       <div id="cameraSelectWrap" class="field" style="display:none; margin-bottom:10px;">
         <label>Select Webcam / Camera</label>
         <select id="cameraSelect"></select>
       </div>
+
       <div id="reader"></div>
 
-      <div class="btn-row">
-        <button id="startBtn" class="btn-primary" onclick="startCamera()" disabled>Start Camera</button>
-        <button id="stopBtn" class="btn-danger" onclick="stopCamera()" style="display:none;">Stop Camera</button>
+      <div class="btn-row stack-mobile">
+        <label id="nativeCamLabel" class="file-btn btn-primary" style="opacity:0.45; pointer-events:none;">
+          Open Native Camera App
+          <input type="file" id="nativeCamInput" accept="image/*" capture="environment" onchange="scanFile(event)" />
+        </label>
+
         <label id="uploadLabel" class="file-btn btn-secondary" style="opacity:0.45; pointer-events:none;">
-          Upload / Photo
+          Choose from Photos
           <input type="file" id="fileInput" accept="image/*" onchange="scanFile(event)" />
         </label>
+
+        <button id="startBtn" class="btn-secondary" onclick="startCamera()" disabled>Live Browser Scanner</button>
+        <button id="stopBtn" class="btn-danger" onclick="stopCamera()" style="display:none;">Stop Live Scanner</button>
       </div>
 
       <div class="box-pair">
@@ -173,7 +312,7 @@
         </div>
       </div>
 
-      <div class="btn-row">
+      <div class="btn-row stack-mobile">
         <button id="saveRowBtn" class="btn-success" onclick="commitCurrentBox()" disabled>Save Row</button>
         <button id="clearBoxBtn" class="btn-secondary" onclick="clearCurrentBox()" disabled>Clear Current</button>
         <label class="chk">
@@ -183,18 +322,17 @@
       </div>
 
       <div class="btn-row">
-        <select id="manualType" style="width:auto;" disabled>
+        <select id="manualType" style="width:auto; flex:0 0 auto;" disabled>
           <option value="BARCODE">Barcode</option>
           <option value="QR">QR Code</option>
         </select>
-        <input id="manualCode" type="text" placeholder="Manual code fallback (press Enter)..." style="flex:1; min-width:150px;" disabled />
+        <input id="manualCode" type="text" placeholder="Manual code fallback..." style="flex:1; min-width:140px;" disabled />
         <button id="manualBtn" class="btn-secondary" onclick="addManualCode()" disabled>Add</button>
       </div>
 
       <div id="scanToast" class="toast"></div>
     </div>
 
-    <!-- Step 3: Data Table & Python Excel Export -->
     <div class="card">
       <h2>
         <span>3. Scanned Data</span>
@@ -251,27 +389,31 @@
 
     const fieldIds = ["f_name", "f_state", "f_lmp", "f_div", "f_billed", "f_avail", "f_invoice"];
 
-    function detectClientAdaptation() {
+    function updateDeviceAndScreen() {
       const ua = navigator.userAgent || "";
+      const w = window.innerWidth;
+      const h = window.innerHeight;
       const isIPadOS = navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua);
+
       if (isIPadOS) {
         runtimeDevice.device_type = "Tablet";
         runtimeDevice.os = "iOS";
+      } else if (w <= 480 && runtimeDevice.device_type === "Laptop / Desktop") {
+        runtimeDevice.device_type = "Mobile";
       }
-      const isDesktop = runtimeDevice.device_type === "Laptop / Desktop";
+
+      const isDesktop = runtimeDevice.device_type === "Laptop / Desktop" && w >= 901;
       document.body.classList.toggle("is-desktop", isDesktop);
 
       document.getElementById("deviceBadge").textContent =
-        `${runtimeDevice.device_type} · ${runtimeDevice.os} (${runtimeDevice.browser})`;
+        `${runtimeDevice.device_type} · ${runtimeDevice.os} (${w}×${h})`;
 
       const hint = document.getElementById("adaptHint");
-      if (/WhatsApp|Instagram|FBAN|FBAV|Line/i.test(ua)) {
-        hint.textContent = "In-app browser detected: if camera is blocked, open this link in Safari or Chrome, or use Upload / Photo.";
-      } else if (isDesktop) {
-        hint.textContent = `Desktop mode (${runtimeDevice.os}): webcam selector & keyboard shortcuts enabled.`;
+      if (isDesktop) {
+        hint.textContent = `Desktop layout (${runtimeDevice.os}, ${w}×${h}): webcam & keyboard shortcuts active.`;
         loadDesktopCameras();
       } else {
-        hint.textContent = `Mobile/Tablet mode (${runtimeDevice.os}): rear HD camera & touch controls enabled.`;
+        hint.textContent = `Mobile/Tablet layout (${runtimeDevice.os}, ${w}×${h}): tap "Open Native Camera App" to snap with your device camera.`;
       }
     }
 
@@ -287,13 +429,15 @@
             opt.textContent = c.label || `Camera ${idx + 1}`;
             sel.appendChild(opt);
           });
-          document.getElementById("cameraSelectWrap").style.display = "grid";
+          document.getElementById("cameraSelectWrap").style.display = "flex";
         }
       } catch (_) {}
     }
 
     function init() {
-      detectClientAdaptation();
+      updateDeviceAndScreen();
+      window.addEventListener("resize", updateDeviceAndScreen);
+
       if (meta) {
         document.getElementById("f_name").value = meta.name || "";
         document.getElementById("f_state").value = meta.state || "";
@@ -325,9 +469,12 @@
       document.getElementById("manualCode").disabled = !locked;
       document.getElementById("manualBtn").disabled = !locked;
       document.getElementById("clearBoxBtn").disabled = !locked;
-      const up = document.getElementById("uploadLabel");
-      up.style.opacity = locked ? "1" : "0.45";
-      up.style.pointerEvents = locked ? "auto" : "none";
+
+      ["nativeCamLabel", "uploadLabel"].forEach(id => {
+        const el = document.getElementById(id);
+        el.style.opacity = locked ? "1" : "0.45";
+        el.style.pointerEvents = locked ? "auto" : "none";
+      });
     }
 
     function saveMandatory(e) {
@@ -370,15 +517,15 @@
       if (!meta || isScanning) return;
       try {
         const scanner = getScanner();
-        const isDesktop = runtimeDevice.device_type === "Laptop / Desktop";
+        const isDesktop = runtimeDevice.device_type === "Laptop / Desktop" && window.innerWidth >= 901;
         const selectedCam = document.getElementById("cameraSelect").value;
         const cameraConfig = (isDesktop && selectedCam)
           ? { deviceId: { exact: selectedCam } }
           : { facingMode: "environment" };
 
         const qrboxFunc = (w, h) => ({
-          width: Math.min(360, Math.floor(w * 0.88)),
-          height: Math.min(180, Math.floor(h * 0.55))
+          width: Math.min(340, Math.floor(w * 0.88)),
+          height: Math.min(180, Math.floor(h * 0.52))
         });
 
         await scanner.start(
@@ -396,7 +543,7 @@
         document.getElementById("startBtn").style.display = "none";
         document.getElementById("stopBtn").style.display = "inline-flex";
       } catch (err) {
-        showToast("Camera error: Allow camera permission on HTTPS or use Upload / Photo. (" + err + ")", false);
+        showToast("Live camera unavailable. Use 'Open Native Camera App' instead.", false);
       }
     }
 
@@ -408,17 +555,41 @@
       document.getElementById("stopBtn").style.display = "none";
     }
 
+    async function resizeImageForScan(file, maxDim = 1600) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          if (scale === 1) return resolve(file);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            resolve(new File([blob], "scan.jpg", { type: "image/jpeg" }));
+          }, "image/jpeg", 0.92);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+
     async function scanFile(event) {
       const file = event.target.files[0];
       if (!file || !meta) return;
       if (isScanning) await stopCamera();
+      showToast("Reading code from photo...", true);
       try {
         const scanner = getScanner();
-        const result = await scanner.scanFileV2(file, true);
+        const optimizedFile = await resizeImageForScan(file, 1600);
+        const result = await scanner.scanFileV2(optimizedFile, false);
         const fmt = result?.result?.format?.formatName || "";
         handleDetectedCode(result.decodedText, fmt, true);
       } catch (err) {
-        showToast("Could not detect a clear QR or Barcode. Crop closer to one sticker.", false);
+        showToast("Could not detect a clear QR or Barcode. Hold closer to one code and retake.", false);
       }
       event.target.value = "";
     }
