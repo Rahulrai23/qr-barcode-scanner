@@ -13,7 +13,7 @@
       margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
       padding: 14px; display: flex; justify-content: center;
     }
-    .app { width: 100%; max-width: 680px; display: grid; gap: 14px; align-content: start; }
+    .app { width: 100%; max-width: 720px; display: grid; gap: 14px; align-content: start; }
     .card {
       background: #1e293b; border: 1px solid #334155; border-radius: 14px;
       padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
@@ -26,12 +26,12 @@
     .field { display: grid; gap: 4px; }
     .field label { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
     .field label span.req { color: #f87171; }
-    input[type="text"], input[type="number"] {
+    input[type="text"], input[type="number"], select {
       width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
       background: #0f172a; color: #f8fafc; font-size: 16px;
     }
-    input:disabled { opacity: 0.65; cursor: not-allowed; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    input:disabled, select:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
     button, .file-btn {
       min-height: 44px; padding: 10px 14px; border-radius: 8px; border: none;
       cursor: pointer; font-weight: 600; font-size: 0.9rem;
@@ -55,6 +55,18 @@
       padding: 12px; border-radius: 8px; background: #451a03; border: 1px solid #b45309;
       color: #fde68a; font-size: 0.88rem; margin-bottom: 10px;
     }
+    .box-pair {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;
+      padding: 12px; background: #0f172a; border-radius: 10px; border: 1px solid #334155;
+    }
+    @media (max-width: 520px) { .box-pair { grid-template-columns: 1fr; } }
+    .pair-slot { display: grid; gap: 4px; }
+    .pair-label { font-size: 0.75rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
+    .pair-val {
+      font-family: monospace; font-size: 0.92rem; padding: 8px 10px; border-radius: 6px;
+      background: #1e293b; border: 1px solid #334155; word-break: break-all; min-height: 38px;
+    }
+    .pair-val.filled { border-color: #22c55e; color: #86efac; }
     .toast {
       padding: 10px 12px; border-radius: 8px; margin-top: 10px;
       font-size: 0.88rem; display: none;
@@ -67,15 +79,17 @@
     th, td { padding: 8px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
     th { color: #94a3b8; font-weight: 600; }
     .muted { color: #94a3b8; font-size: 0.82rem; }
+    label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #cbd5e1; cursor: pointer; }
   </style>
 </head>
 <body>
   <div class="app">
     <div class="card">
       <h1>QR & Barcode Data Collector</h1>
-      <p class="sub">Works on iOS & Android. Fill mandatory details below to unlock scanning.</p>
+      <p class="sub">Accurate 1D Barcode (Code 128) & QR Code pairing for iOS & Android.</p>
     </div>
 
+    <!-- Step 1: Mandatory Fields -->
     <div class="card">
       <h2>
         <span>1. Mandatory Details</span>
@@ -119,13 +133,15 @@
       </form>
     </div>
 
+    <!-- Step 2: Scanner -->
     <div class="card">
       <h2>
-        <span>2. Scan QR / Barcode</span>
-        <span id="scanCountBadge" class="status-pill pill-info">0 Scanned</span>
+        <span>2. Scan QR & Barcode</span>
+        <span id="scanCountBadge" class="status-pill pill-info">0 Rows</span>
       </h2>
       <div id="lockNotice" class="lock-msg">Please save all mandatory details in Step 1 before scanning.</div>
       <div id="reader"></div>
+
       <div class="btn-row">
         <button id="startBtn" class="btn-primary" onclick="startCamera()" disabled>Start Camera</button>
         <button id="stopBtn" class="btn-danger" onclick="stopCamera()" style="display:none;">Stop Camera</button>
@@ -134,13 +150,41 @@
           <input type="file" id="fileInput" accept="image/*" onchange="scanFile(event)" />
         </label>
       </div>
+
+      <!-- Current Box Pair -->
+      <div class="box-pair">
+        <div class="pair-slot">
+          <span class="pair-label">Barcode (1D)</span>
+          <div id="curBarcode" class="pair-val">Waiting for Barcode...</div>
+        </div>
+        <div class="pair-slot">
+          <span class="pair-label">QR Code (Retailer)</span>
+          <div id="curQr" class="pair-val">Waiting for QR Code...</div>
+        </div>
+      </div>
+
       <div class="btn-row">
-        <input id="manualCode" type="text" placeholder="Or type/paste code manually..." style="flex:1; min-width:180px;" disabled />
+        <button id="saveRowBtn" class="btn-success" onclick="commitCurrentBox()" disabled>Save Row</button>
+        <button id="clearBoxBtn" class="btn-secondary" onclick="clearCurrentBox()" disabled>Clear Current</button>
+        <label class="chk">
+          <input type="checkbox" id="autoSaveChk" checked />
+          Auto-save when both scanned
+        </label>
+      </div>
+
+      <div class="btn-row">
+        <select id="manualType" style="width:auto;" disabled>
+          <option value="BARCODE">Barcode</option>
+          <option value="QR">QR Code</option>
+        </select>
+        <input id="manualCode" type="text" placeholder="Manual code fallback..." style="flex:1; min-width:150px;" disabled />
         <button id="manualBtn" class="btn-secondary" onclick="addManualCode()" disabled>Add</button>
       </div>
+
       <div id="scanToast" class="toast"></div>
     </div>
 
+    <!-- Step 3: Data Table & Excel Download -->
     <div class="card">
       <h2>
         <span>3. Scanned Data</span>
@@ -155,8 +199,8 @@
             <tr>
               <th>Date</th>
               <th>Time</th>
-              <th>Type</th>
-              <th>Extracted Code</th>
+              <th>Barcode</th>
+              <th>QR Code</th>
               <th>Name</th>
               <th>State</th>
               <th>LMP</th>
@@ -176,16 +220,21 @@
   </div>
 
   <script>
-    const FORM_KEY = "rr_meta_v1";
-    const SCANS_KEY = "rr_scans_v1";
+    const FORM_KEY = "rr_meta_v2";
+    const SCANS_KEY = "rr_scans_v2";
 
     let meta = JSON.parse(localStorage.getItem(FORM_KEY) || "null");
     let scans = JSON.parse(localStorage.getItem(SCANS_KEY) || "[]");
 
     let html5QrCode = null;
     let isScanning = false;
-    let lastScanText = "";
-    let lastScanAt = 0;
+    let curBarcode = "";
+    let curQr = "";
+
+    // 2-frame consensus buffer for 1D barcodes to prevent misreads
+    let pendingBarcode = "";
+    let pendingBarcodeCount = 0;
+    let pendingBarcodeTime = 0;
 
     const fieldIds = ["f_name", "f_state", "f_lmp", "f_div", "f_billed", "f_avail", "f_invoice"];
 
@@ -200,6 +249,7 @@
         document.getElementById("f_invoice").value = meta.invoice || "";
         setFormLocked(true);
       }
+      renderCurrentBox();
       renderTable();
     }
 
@@ -213,8 +263,10 @@
 
       document.getElementById("lockNotice").style.display = locked ? "none" : "block";
       document.getElementById("startBtn").disabled = !locked;
+      document.getElementById("manualType").disabled = !locked;
       document.getElementById("manualCode").disabled = !locked;
       document.getElementById("manualBtn").disabled = !locked;
+      document.getElementById("clearBoxBtn").disabled = !locked;
       const up = document.getElementById("uploadLabel");
       up.style.opacity = locked ? "1" : "0.45";
       up.style.pointerEvents = locked ? "auto" : "none";
@@ -246,16 +298,14 @@
           Html5QrcodeSupportedFormats.QR_CODE,
           Html5QrcodeSupportedFormats.CODE_128,
           Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.CODE_93,
           Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.ITF,
-          Html5QrcodeSupportedFormats.CODABAR,
-          Html5QrcodeSupportedFormats.DATA_MATRIX
+          Html5QrcodeSupportedFormats.UPC_A
         ];
-        html5QrCode = new Html5Qrcode("reader", { formatsToSupport: formats, verbose: false });
+        html5QrCode = new Html5Qrcode("reader", {
+          formatsToSupport: formats,
+          useBarCodeDetectorIfSupported: true,
+          verbose: false
+        });
       }
       return html5QrCode;
     }
@@ -264,16 +314,28 @@
       if (!meta || isScanning) return;
       try {
         const scanner = getScanner();
+        const qrboxFunc = (w, h) => ({
+          width: Math.min(340, Math.floor(w * 0.88)),
+          height: Math.min(180, Math.floor(h * 0.55))
+        });
         await scanner.start(
           { facingMode: "environment" },
-          { fps: 12, qrbox: { width: 260, height: 180 }, aspectRatio: 1.333 },
-          onScanSuccess
+          {
+            fps: 15,
+            qrbox: qrboxFunc,
+            videoConstraints: {
+              facingMode: "environment",
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            }
+          },
+          onCameraScan
         );
         isScanning = true;
         document.getElementById("startBtn").style.display = "none";
         document.getElementById("stopBtn").style.display = "inline-flex";
       } catch (err) {
-        showToast("Camera error: Use HTTPS and allow camera permission. (" + err + ")", false);
+        showToast("Camera error: Allow camera access on HTTPS. (" + err + ")", false);
       }
     }
 
@@ -291,45 +353,95 @@
       if (isScanning) await stopCamera();
       try {
         const scanner = getScanner();
-        const decodedText = await scanner.scanFile(file, true);
-        onScanSuccess(decodedText, { result: { format: { formatName: "IMAGE_SCAN" } } });
+        const result = await scanner.scanFileV2(file, true);
+        const fmt = result?.result?.format?.formatName || "";
+        handleDetectedCode(result.decodedText, fmt, true);
       } catch (err) {
-        showToast("Could not detect a clear QR or Barcode. Try zooming in closer to one box.", false);
+        showToast("Could not detect a clear QR or Barcode. Crop closer to one sticker.", false);
       }
       event.target.value = "";
+    }
+
+    function onCameraScan(decodedText, decodedResult) {
+      const fmt = decodedResult?.result?.format?.formatName || "";
+      handleDetectedCode(decodedText, fmt, false);
+    }
+
+    function handleDetectedCode(text, formatName, skipConsensus) {
+      const isQr = formatName.toUpperCase().includes("QR");
+      if (!isQr && !skipConsensus) {
+        const now = Date.now();
+        if (text === pendingBarcode && now - pendingBarcodeTime < 1500) {
+          pendingBarcodeCount++;
+        } else {
+          pendingBarcode = text;
+          pendingBarcodeCount = 1;
+        }
+        pendingBarcodeTime = now;
+        if (pendingBarcodeCount < 2) return; // wait for 2 matching frames to prevent wrong barcode
+      }
+
+      if (isQr) {
+        if (curQr === text) return;
+        curQr = text;
+        showToast("QR Code captured: " + text, true);
+      } else {
+        if (curBarcode === text) return;
+        curBarcode = text;
+        showToast("Barcode captured (" + (formatName || "1D") + "): " + text, true);
+      }
+
+      if (navigator.vibrate) navigator.vibrate(100);
+      renderCurrentBox();
+
+      if (document.getElementById("autoSaveChk").checked && curBarcode && curQr) {
+        commitCurrentBox();
+      }
     }
 
     function addManualCode() {
       const inp = document.getElementById("manualCode");
       const val = inp.value.trim();
       if (!val || !meta) return;
-      const isBarcode = /^\d{6,20}$/.test(val);
-      recordScan(val, isBarcode ? "Barcode" : "QR Code");
+      const type = document.getElementById("manualType").value;
+      if (type === "QR") curQr = val;
+      else curBarcode = val;
       inp.value = "";
+      renderCurrentBox();
+      if (document.getElementById("autoSaveChk").checked && curBarcode && curQr) {
+        commitCurrentBox();
+      }
     }
 
-    function onScanSuccess(decodedText, decodedResult) {
-      const now = Date.now();
-      if (decodedText === lastScanText && now - lastScanAt < 2500) return;
-      lastScanText = decodedText;
-      lastScanAt = now;
-
-      const rawFormat = decodedResult?.result?.format?.formatName || "UNKNOWN";
-      const codeType = rawFormat.includes("QR") ? "QR Code" : "Barcode (" + rawFormat + ")";
-      if (navigator.vibrate) navigator.vibrate(120);
-      recordScan(decodedText, codeType);
+    function renderCurrentBox() {
+      const bEl = document.getElementById("curBarcode");
+      const qEl = document.getElementById("curQr");
+      bEl.textContent = curBarcode || "Waiting for Barcode...";
+      bEl.className = "pair-val" + (curBarcode ? " filled" : "");
+      qEl.textContent = curQr || "Waiting for QR Code...";
+      qEl.className = "pair-val" + (curQr ? " filled" : "");
+      document.getElementById("saveRowBtn").disabled = !meta || (!curBarcode && !curQr);
     }
 
-    function recordScan(code, codeType) {
+    function clearCurrentBox() {
+      curBarcode = "";
+      curQr = "";
+      pendingBarcode = "";
+      pendingBarcodeCount = 0;
+      renderCurrentBox();
+    }
+
+    function commitCurrentBox() {
+      if (!meta || (!curBarcode && !curQr)) return;
       const d = new Date();
       const dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       const timeStr = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
 
-      const row = {
+      scans.unshift({
         Date: dateStr,
         Time: timeStr,
-        CodeType: codeType,
-        ExtractedCode: code,
+        Barcode: curBarcode,
+        QRCode: curQr,
         Name: meta.name,
         State: meta.state,
         LMPNumber: meta.lmp,
@@ -337,12 +449,12 @@
         BilledQTY: meta.billedQty,
         AvailableQTY: meta.availQty,
         InvoiceNumber: meta.invoice
-      };
+      });
 
-      scans.unshift(row);
       localStorage.setItem(SCANS_KEY, JSON.stringify(scans));
+      showToast("Saved row! Barcode: " + (curBarcode || "-") + " | QR: " + (curQr || "-"), true);
+      clearCurrentBox();
       renderTable();
-      showToast("Captured " + codeType + ": " + code, true);
     }
 
     function deleteRow(idx) {
@@ -360,7 +472,7 @@
     }
 
     function renderTable() {
-      document.getElementById("scanCountBadge").textContent = scans.length + " Scanned";
+      document.getElementById("scanCountBadge").textContent = scans.length + " Rows";
       const tbody = document.getElementById("dataBody");
       tbody.innerHTML = "";
       if (!scans.length) {
@@ -369,10 +481,10 @@
       }
       scans.forEach((r, i) => {
         const tr = document.createElement("tr");
-        const vals = [r.Date, r.Time, r.CodeType, r.ExtractedCode, r.Name, r.State, r.LMPNumber, r.SalesDivision, r.BilledQTY, r.AvailableQTY, r.InvoiceNumber];
+        const vals = [r.Date, r.Time, r.Barcode, r.QRCode, r.Name, r.State, r.LMPNumber, r.SalesDivision, r.BilledQTY, r.AvailableQTY, r.InvoiceNumber];
         vals.forEach(v => {
           const td = document.createElement("td");
-          td.textContent = v;
+          td.textContent = v || "-";
           tr.appendChild(td);
         });
         const actTd = document.createElement("td");
@@ -390,14 +502,14 @@
 
     function downloadExcel() {
       if (!scans.length) {
-        showToast("Scan at least one QR or Barcode before downloading.", false);
+        showToast("Save at least one scanned row before downloading.", false);
         return;
       }
       const rows = scans.map(r => ({
         "Date": r.Date,
         "Time": r.Time,
-        "Code Type": r.CodeType,
-        "Extracted Code": r.ExtractedCode,
+        "Barcode": r.Barcode,
+        "QR Code": r.QRCode,
         "KC/KD/KP/KP+ Name": r.Name,
         "State": r.State,
         "LMP Number": r.LMPNumber,
