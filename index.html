@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR & Barcode Scanner</title>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
+      display: flex; justify-content: center; padding: 20px 14px;
+    }
+    .app { width: 100%; max-width: 520px; display: grid; gap: 16px; align-content: start; }
+    .card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 16px;
+      padding: 20px; box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    .sub { margin: 0 0 16px; color: #94a3b8; font-size: 0.9rem; }
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #020617; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button, .file-label {
+      padding: 10px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-danger { background: #ef4444; color: #fff; }
+    input[type="file"] { display: none; }
+    .result-box { display: none; gap: 12px; }
+    .result-box.visible { display: grid; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      background: #0284c7; color: #fff; font-size: 0.75rem; font-weight: 600;
+    }
+    .raw-code {
+      padding: 10px 12px; background: #0f172a; border-radius: 8px;
+      font-family: monospace; word-break: break-all; font-size: 0.95rem;
+    }
+    .details {
+      padding: 14px; background: #0f172a; border-radius: 10px;
+      display: grid; gap: 8px; font-size: 0.92rem; line-height: 1.45;
+    }
+    .product-img { max-width: 110px; border-radius: 8px; background: #fff; padding: 4px; }
+    a.action-link {
+      display: inline-block; text-decoration: none; background: #22c55e;
+      color: #052e16; font-weight: 700; padding: 8px 14px; border-radius: 8px; width: fit-content;
+    }
+    .history-list { display: grid; gap: 8px; margin-top: 8px; }
+    .history-item {
+      padding: 10px 12px; background: #0f172a; border-radius: 8px; cursor: pointer;
+      display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem;
+    }
+    .history-item:hover { background: #172554; }
+    .muted { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>QR & Barcode Scanner</h1>
+      <p class="sub">Scan with your camera or upload an image to fetch product or link details.</p>
+      <div id="reader"></div>
+      <div class="controls">
+        <button id="startBtn" class="btn-primary" onclick="startCamera()">Start Camera</button>
+        <button id="stopBtn" class="btn-danger" onclick="stopCamera()" style="display:none;">Stop Camera</button>
+        <label class="file-label btn-secondary">
+          Upload Image
+          <input type="file" id="fileInput" accept="image/*" onchange="scanFile(event)" />
+        </label>
+      </div>
+    </div>
+
+    <div id="resultCard" class="card result-box">
+      <div>
+        <span id="formatBadge" class="badge">CODE</span>
+      </div>
+      <div id="rawCode" class="raw-code"></div>
+      <div id="detailsBox" class="details">Fetching details...</div>
+    </div>
+
+    <div class="card">
+      <strong>Recent Scans</strong>
+      <div id="historyList" class="history-list">
+        <span class="muted">No scans yet.</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const html5QrCode = new Html5Qrcode("reader");
+    const resultCard = document.getElementById("resultCard");
+    const formatBadge = document.getElementById("formatBadge");
+    const rawCode = document.getElementById("rawCode");
+    const detailsBox = document.getElementById("detailsBox");
+    const historyList = document.getElementById("historyList");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    let isScanning = false;
+    let lastCode = "";
+    let history = JSON.parse(localStorage.getItem("scanHistory") || "[]");
+
+    async function startCamera() {
+      if (isScanning) return;
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 180 } },
+          onScanSuccess
+        );
+        isScanning = true;
+        startBtn.style.display = "none";
+        stopBtn.style.display = "inline-flex";
+      } catch (err) {
+        alert("Camera access failed. Make sure you are on HTTPS and allow camera permission.\n\n" + err);
+      }
+    }
+
+    async function stopCamera() {
+      if (!isScanning) return;
+      await html5QrCode.stop();
+      isScanning = false;
+      startBtn.style.display = "inline-flex";
+      stopBtn.style.display = "none";
+    }
+
+    async function scanFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (isScanning) await stopCamera();
+      try {
+        const decodedText = await html5QrCode.scanFile(file, true);
+        onScanSuccess(decodedText, { result: { format: { formatName: "IMAGE_SCAN" } } });
+      } catch (err) {
+        alert("Could not find a QR code or barcode in that image.");
+      }
+      event.target.value = "";
+    }
+
+    async function onScanSuccess(decodedText, decodedResult) {
+      if (decodedText === lastCode) return;
+      lastCode = decodedText;
+      const format = decodedResult?.result?.format?.formatName || "SCANNED";
+
+      saveHistory(decodedText, format);
+      showResult(decodedText, format);
+    }
+
+    function saveHistory(code, format) {
+      history = [{ code, format, time: new Date().toLocaleTimeString() }, ...history.filter(h => h.code !== code)].slice(0, 8);
+      localStorage.setItem("scanHistory", JSON.stringify(history));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = "";
+      if (!history.length) {
+        historyList.innerHTML = '<span class="muted">No scans yet.</span>';
+        return;
+      }
+      history.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        const codeSpan = document.createElement("span");
+        codeSpan.textContent = item.code.length > 32 ? item.code.slice(0, 32) + "..." : item.code;
+        const metaSpan = document.createElement("span");
+        metaSpan.className = "muted";
+        metaSpan.textContent = item.time;
+        div.append(codeSpan, metaSpan);
+        div.onclick = () => showResult(item.code, item.format);
+        historyList.appendChild(div);
+      });
+    }
+
+    async function showResult(code, format) {
+      resultCard.classList.add("visible");
+      formatBadge.textContent = format;
+      rawCode.textContent = code;
+      detailsBox.textContent = "Looking up details...";
+
+      if (/^https?:\/\//i.test(code)) {
+        detailsBox.innerHTML = "";
+        const msg = document.createElement("div");
+        msg.textContent = "Website URL detected:";
+        const link = document.createElement("a");
+        link.href = code;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "action-link";
+        link.textContent = "Open Link";
+        detailsBox.append(msg, link);
+        return;
+      }
+
+      if (/^\d{8,14}$/.test(code)) {
+        try {
+          const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json`);
+          const data = await res.json();
+          if (data.status === 1 && data.product) {
+            const p = data.product;
+            detailsBox.innerHTML = "";
+            if (p.image_front_small_url) {
+              const img = document.createElement("img");
+              img.src = p.image_front_small_url;
+              img.className = "product-img";
+              detailsBox.appendChild(img);
+            }
+            addLine("Product", p.product_name || "Unknown");
+            if (p.brands) addLine("Brand", p.brands);
+            if (p.quantity) addLine("Quantity", p.quantity);
+            if (p.nutriscore_grade) addLine("Nutri-Score", p.nutriscore_grade.toUpperCase());
+            if (p.ingredients_text) addLine("Ingredients", p.ingredients_text);
+            return;
+          }
+        } catch (_) {}
+
+        try {
+          const res = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${code}&format=json&jscmd=data`);
+          const data = await res.json();
+          const book = data[`ISBN:${code}`];
+          if (book) {
+            detailsBox.innerHTML = "";
+            if (book.cover?.medium) {
+              const img = document.createElement("img");
+              img.src = book.cover.medium;
+              img.className = "product-img";
+              detailsBox.appendChild(img);
+            }
+            addLine("Book Title", book.title || "Unknown");
+            if (book.authors) addLine("Authors", book.authors.map(a => a.name).join(", "));
+            if (book.publishers) addLine("Publisher", book.publishers.map(p => p.name).join(", "));
+            return;
+          }
+        } catch (_) {}
+
+        detailsBox.innerHTML = "";
+        const msg = document.createElement("div");
+        msg.textContent = "Barcode not in Open Food Facts or Open Library. Search online:";
+        const link = document.createElement("a");
+        link.href = `https://www.google.com/search?q=${encodeURIComponent(code)}`;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "action-link";
+        link.textContent = "Search Barcode on Google";
+        detailsBox.append(msg, link);
+        return;
+      }
+
+      detailsBox.textContent = "Decoded text content shown above.";
+    }
+
+    function addLine(label, value) {
+      const div = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = label + ": ";
+      div.append(strong, document.createTextNode(value));
+      detailsBox.appendChild(div);
+    }
+
+    renderHistory();
+  </script>
+</body>
+</html>
