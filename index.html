@@ -7,7 +7,6 @@
   <title>RR Kabel - QR & Barcode Scanner</title>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body {
@@ -21,7 +20,7 @@
     }
     h1 { margin: 0 0 4px; font-size: 1.25rem; }
     h2 { margin: 0 0 10px; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .sub { margin: 0 0 12px; color: #94a3b8; font-size: 0.85rem; }
+    .sub { margin: 0; color: #94a3b8; font-size: 0.85rem; }
     .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 520px) { .grid-form { grid-template-columns: 1fr; } }
     .field { display: grid; gap: 4px; }
@@ -41,7 +40,6 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: #38bdf8; color: #0f172a; }
     .btn-success { background: #22c55e; color: #052e16; }
-    .btn-warning { background: #f59e0b; color: #1c1917; }
     .btn-secondary { background: #334155; color: #f8fafc; }
     .btn-danger { background: #ef4444; color: #fff; }
     input[type="file"] { display: none; }
@@ -68,13 +66,6 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th, td { padding: 8px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
     th { color: #94a3b8; font-weight: 600; }
-    .od-box { display: grid; gap: 10px; background: #0f172a; padding: 12px; border-radius: 10px; margin-top: 8px; }
-    .browser-list { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; margin-top: 8px; }
-    .browser-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 10px; background: #1e293b; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
-    }
-    .browser-item:hover { background: #334155; }
     .muted { color: #94a3b8; font-size: 0.82rem; }
   </style>
 </head>
@@ -85,7 +76,6 @@
       <p class="sub">Works on iOS & Android. Fill mandatory details below to unlock scanning.</p>
     </div>
 
-    <!-- Step 1: Mandatory Fields -->
     <div class="card">
       <h2>
         <span>1. Mandatory Details</span>
@@ -129,37 +119,9 @@
       </form>
     </div>
 
-    <!-- Step 2: OneDrive Sync -->
     <div class="card">
       <h2>
-        <span>2. OneDrive Storage</span>
-        <span id="odBadge" class="status-pill pill-warn">Not Connected</span>
-      </h2>
-      <div class="od-box">
-        <div class="field">
-          <label>Azure App Client ID (for OneDrive login)</label>
-          <input id="odClientId" type="text" placeholder="Paste your Azure Client ID" />
-        </div>
-        <div class="btn-row" style="margin-top:4px;">
-          <button type="button" class="btn-primary" onclick="connectOneDrive()">Sign in to OneDrive</button>
-          <button type="button" id="odSignOutBtn" class="btn-secondary" onclick="signOutOneDrive()" style="display:none;">Sign Out</button>
-        </div>
-        <div id="odLinkedInfo" class="muted" style="display:none;"></div>
-        <div id="odFileControls" style="display:none;">
-          <div class="btn-row">
-            <button type="button" class="btn-success" onclick="createOneDriveFile()">Create New OneDrive Excel</button>
-            <button type="button" class="btn-secondary" onclick="browseOneDrive('root')">Browse / Pick Existing File</button>
-            <button type="button" class="btn-warning" onclick="syncToOneDrive()">Sync Now</button>
-          </div>
-          <div id="odBrowser" class="browser-list" style="display:none;"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Step 3: Scanner -->
-    <div class="card">
-      <h2>
-        <span>3. Scan QR / Barcode</span>
+        <span>2. Scan QR / Barcode</span>
         <span id="scanCountBadge" class="status-pill pill-info">0 Scanned</span>
       </h2>
       <div id="lockNotice" class="lock-msg">Please save all mandatory details in Step 1 before scanning.</div>
@@ -179,10 +141,9 @@
       <div id="scanToast" class="toast"></div>
     </div>
 
-    <!-- Step 4: Data Table & Excel Download -->
     <div class="card">
       <h2>
-        <span>4. Scanned Data</span>
+        <span>3. Scanned Data</span>
         <button type="button" class="btn-success" onclick="downloadExcel()">Download Excel (.xlsx)</button>
       </h2>
       <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
@@ -217,18 +178,14 @@
   <script>
     const FORM_KEY = "rr_meta_v1";
     const SCANS_KEY = "rr_scans_v1";
-    const OD_KEY = "rr_onedrive_v1";
 
     let meta = JSON.parse(localStorage.getItem(FORM_KEY) || "null");
     let scans = JSON.parse(localStorage.getItem(SCANS_KEY) || "[]");
-    let odState = JSON.parse(localStorage.getItem(OD_KEY) || "{}");
 
     let html5QrCode = null;
     let isScanning = false;
     let lastScanText = "";
     let lastScanAt = 0;
-    let msalInstance = null;
-    let odAccount = null;
 
     const fieldIds = ["f_name", "f_state", "f_lmp", "f_div", "f_billed", "f_avail", "f_invoice"];
 
@@ -242,10 +199,6 @@
         document.getElementById("f_avail").value = meta.availQty ?? "";
         document.getElementById("f_invoice").value = meta.invoice || "";
         setFormLocked(true);
-      }
-      if (odState.clientId) {
-        document.getElementById("odClientId").value = odState.clientId;
-        initMsal(odState.clientId);
       }
       renderTable();
     }
@@ -373,7 +326,6 @@
       const timeStr = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
 
       const row = {
-        id: d.getTime() + "_" + Math.random().toString(36).slice(2, 7),
         Date: dateStr,
         Time: timeStr,
         CodeType: codeType,
@@ -391,10 +343,6 @@
       localStorage.setItem(SCANS_KEY, JSON.stringify(scans));
       renderTable();
       showToast("Captured " + codeType + ": " + code, true);
-
-      if (odAccount && odState.fileId) {
-        syncToOneDrive(true);
-      }
     }
 
     function deleteRow(idx) {
@@ -440,8 +388,12 @@
       });
     }
 
-    function getExportRows() {
-      return scans.map(r => ({
+    function downloadExcel() {
+      if (!scans.length) {
+        showToast("Scan at least one QR or Barcode before downloading.", false);
+        return;
+      }
+      const rows = scans.map(r => ({
         "Date": r.Date,
         "Time": r.Time,
         "Code Type": r.CodeType,
@@ -454,14 +406,7 @@
         "Available QTY": r.AvailableQTY,
         "Invoice Number": r.InvoiceNumber
       }));
-    }
-
-    function downloadExcel() {
-      if (!scans.length) {
-        showToast("Scan at least one QR or Barcode before downloading.", false);
-        return;
-      }
-      const ws = XLSX.utils.json_to_sheet(getExportRows());
+      const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Scans");
       const d = new Date().toISOString().slice(0, 10);
@@ -472,194 +417,6 @@
       const t = document.getElementById("scanToast");
       t.textContent = msg;
       t.className = "toast show " + (ok ? "toast-ok" : "toast-err");
-    }
-
-    // --- OneDrive MSAL + Microsoft Graph ---
-    function initMsal(clientId) {
-      if (!clientId) return;
-      msalInstance = new msal.PublicClientApplication({
-        auth: {
-          clientId: clientId,
-          authority: "https://login.microsoftonline.com/common",
-          redirectUri: window.location.origin + window.location.pathname
-        },
-        cache: { cacheLocation: "localStorage" }
-      });
-      const accounts = msalInstance.getAllAccounts();
-      if (accounts.length > 0) {
-        odAccount = accounts[0];
-        updateOdUi();
-      }
-    }
-
-    async function connectOneDrive() {
-      const cid = document.getElementById("odClientId").value.trim();
-      if (!cid) {
-        showToast("Please paste your Azure App Client ID first.", false);
-        return;
-      }
-      odState.clientId = cid;
-      localStorage.setItem(OD_KEY, JSON.stringify(odState));
-      initMsal(cid);
-      try {
-        const res = await msalInstance.loginPopup({ scopes: ["User.Read", "Files.ReadWrite"] });
-        odAccount = res.account;
-        updateOdUi();
-        showToast("Signed in to OneDrive as " + odAccount.username, true);
-      } catch (err) {
-        showToast("OneDrive sign-in failed: " + err.message, false);
-      }
-    }
-
-    function signOutOneDrive() {
-      odAccount = null;
-      odState.fileId = null;
-      odState.fileName = null;
-      localStorage.setItem(OD_KEY, JSON.stringify(odState));
-      if (msalInstance) msalInstance.logoutPopup().catch(() => {});
-      updateOdUi();
-    }
-
-    function updateOdUi() {
-      const badge = document.getElementById("odBadge");
-      const info = document.getElementById("odLinkedInfo");
-      const ctrls = document.getElementById("odFileControls");
-      const outBtn = document.getElementById("odSignOutBtn");
-      if (odAccount) {
-        badge.textContent = "Connected";
-        badge.className = "status-pill pill-ok";
-        info.style.display = "block";
-        info.textContent = "Signed in: " + odAccount.username + (odState.fileName ? " | Linked file: " + odState.fileName : " | No file linked yet");
-        ctrls.style.display = "block";
-        outBtn.style.display = "inline-flex";
-      } else {
-        badge.textContent = "Not Connected";
-        badge.className = "status-pill pill-warn";
-        info.style.display = "none";
-        ctrls.style.display = "none";
-        outBtn.style.display = "none";
-      }
-    }
-
-    async function getToken() {
-      const req = { scopes: ["Files.ReadWrite"], account: odAccount };
-      try {
-        const res = await msalInstance.acquireTokenSilent(req);
-        return res.accessToken;
-      } catch {
-        const res = await msalInstance.acquireTokenPopup(req);
-        return res.accessToken;
-      }
-    }
-
-    async function createOneDriveFile() {
-      const name = prompt("Enter new Excel filename for OneDrive:", "RR_Kabel_Scans.xlsx");
-      if (!name) return;
-      const finalName = name.endsWith(".xlsx") ? name : name + ".xlsx";
-      try {
-        const token = await getToken();
-        const ws = XLSX.utils.json_to_sheet(getExportRows().length ? getExportRows() : [{ "Date": "", "Time": "", "Code Type": "", "Extracted Code": "" }]);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Scans");
-        const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
-        const res = await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURIComponent(finalName)}:/content`, {
-          method: "PUT",
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
-          body: buf
-        });
-        const item = await res.json();
-        if (!res.ok) throw new Error(item.error?.message || "Upload failed");
-        odState.fileId = item.id;
-        odState.fileName = item.name;
-        localStorage.setItem(OD_KEY, JSON.stringify(odState));
-        updateOdUi();
-        showToast("Created & linked OneDrive file: " + item.name, true);
-      } catch (err) {
-        showToast("OneDrive error: " + err.message, false);
-      }
-    }
-
-    async function browseOneDrive(folderId) {
-      const box = document.getElementById("odBrowser");
-      box.style.display = "grid";
-      box.innerHTML = '<span class="muted">Loading OneDrive items...</span>';
-      try {
-        const token = await getToken();
-        const url = folderId === "root"
-          ? "https://graph.microsoft.com/v1.0/me/drive/root/children?$select=id,name,folder,file"
-          : `https://graph.microsoft.com/v1.0/me/drive/items/${folderId}/children?$select=id,name,folder,file`;
-        const res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
-        const data = await res.json();
-        box.innerHTML = "";
-        if (folderId !== "root") {
-          const back = document.createElement("div");
-          back.className = "browser-item";
-          back.textContent = "⬅ Back to OneDrive Root";
-          back.onclick = () => browseOneDrive("root");
-          box.appendChild(back);
-        }
-        (data.value || []).forEach(item => {
-          if (!item.folder && !item.name.toLowerCase().endsWith(".xlsx")) return;
-          const div = document.createElement("div");
-          div.className = "browser-item";
-          div.textContent = (item.folder ? "📁 " : "📊 ") + item.name;
-          div.onclick = () => {
-            if (item.folder) {
-              browseOneDrive(item.id);
-            } else {
-              odState.fileId = item.id;
-              odState.fileName = item.name;
-              localStorage.setItem(OD_KEY, JSON.stringify(odState));
-              box.style.display = "none";
-              updateOdUi();
-              showToast("Linked OneDrive file: " + item.name, true);
-            }
-          };
-          box.appendChild(div);
-        });
-      } catch (err) {
-        box.innerHTML = '<span class="muted">Failed to load: ' + err.message + '</span>';
-      }
-    }
-
-    async function syncToOneDrive(silent) {
-      if (!odAccount || !odState.fileId) {
-        if (!silent) showToast("Sign in and create or pick a OneDrive Excel file first.", false);
-        return;
-      }
-      try {
-        const token = await getToken();
-        const dl = await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${odState.fileId}/content`, {
-          headers: { Authorization: "Bearer " + token }
-        });
-        let existing = [];
-        if (dl.ok) {
-          const arr = await dl.arrayBuffer();
-          const wbOld = XLSX.read(arr, { type: "array" });
-          const firstSheet = wbOld.SheetNames[0];
-          if (firstSheet) existing = XLSX.utils.sheet_to_json(wbOld.Sheets[firstSheet]);
-        }
-        const current = getExportRows();
-        const seen = new Set(existing.map(r => `${r["Date"]}|${r["Time"]}|${r["Extracted Code"]}`));
-        const merged = [...existing];
-        current.forEach(r => {
-          const key = `${r["Date"]}|${r["Time"]}|${r["Extracted Code"]}`;
-          if (!seen.has(key)) merged.push(r);
-        });
-        const ws = XLSX.utils.json_to_sheet(merged);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Scans");
-        const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
-        const up = await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${odState.fileId}/content`, {
-          method: "PUT",
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
-          body: buf
-        });
-        if (!up.ok) throw new Error("Sync upload failed");
-        if (!silent) showToast("Synced " + merged.length + " total rows to OneDrive!", true);
-      } catch (err) {
-        if (!silent) showToast("Sync error: " + err.message, false);
-      }
     }
 
     init();
