@@ -2,264 +2,667 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QR & Barcode Scanner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>RR Kabel - QR & Barcode Scanner</title>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body {
       margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
-      display: flex; justify-content: center; padding: 20px 14px;
+      padding: 14px; display: flex; justify-content: center;
     }
-    .app { width: 100%; max-width: 520px; display: grid; gap: 16px; align-content: start; }
+    .app { width: 100%; max-width: 680px; display: grid; gap: 14px; align-content: start; }
     .card {
-      background: #1e293b; border: 1px solid #334155; border-radius: 16px;
-      padding: 20px; box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+      background: #1e293b; border: 1px solid #334155; border-radius: 14px;
+      padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
     }
-    h1 { margin: 0 0 6px; font-size: 1.35rem; }
-    .sub { margin: 0 0 16px; color: #94a3b8; font-size: 0.9rem; }
-    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #020617; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    button, .file-label {
-      padding: 10px 14px; border-radius: 8px; border: none; cursor: pointer;
-      font-weight: 600; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;
+    h1 { margin: 0 0 4px; font-size: 1.25rem; }
+    h2 { margin: 0 0 10px; font-size: 1.05rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sub { margin: 0 0 12px; color: #94a3b8; font-size: 0.85rem; }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-form { grid-template-columns: 1fr; } }
+    .field { display: grid; gap: 4px; }
+    .field label { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
+    .field label span.req { color: #f87171; }
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-size: 16px;
     }
+    input:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button, .file-btn {
+      min-height: 44px; padding: 10px 14px; border-radius: 8px; border: none;
+      cursor: pointer; font-weight: 600; font-size: 0.9rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-success { background: #22c55e; color: #052e16; }
+    .btn-warning { background: #f59e0b; color: #1c1917; }
     .btn-secondary { background: #334155; color: #f8fafc; }
     .btn-danger { background: #ef4444; color: #fff; }
     input[type="file"] { display: none; }
-    .result-box { display: none; gap: 12px; }
-    .result-box.visible { display: grid; }
-    .badge {
-      display: inline-block; padding: 3px 8px; border-radius: 999px;
-      background: #0284c7; color: #fff; font-size: 0.75rem; font-weight: 600;
+    .status-pill {
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 700;
     }
-    .raw-code {
-      padding: 10px 12px; background: #0f172a; border-radius: 8px;
-      font-family: monospace; word-break: break-all; font-size: 0.95rem;
+    .pill-ok { background: #166534; color: #dcfce7; }
+    .pill-warn { background: #92400e; color: #fef3c7; }
+    .pill-info { background: #075985; color: #e0f2fe; }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #020617; min-height: 40px; }
+    .lock-msg {
+      padding: 12px; border-radius: 8px; background: #451a03; border: 1px solid #b45309;
+      color: #fde68a; font-size: 0.88rem; margin-bottom: 10px;
     }
-    .details {
-      padding: 14px; background: #0f172a; border-radius: 10px;
-      display: grid; gap: 8px; font-size: 0.92rem; line-height: 1.45;
+    .toast {
+      padding: 10px 12px; border-radius: 8px; margin-top: 10px;
+      font-size: 0.88rem; display: none;
     }
-    .product-img { max-width: 110px; border-radius: 8px; background: #fff; padding: 4px; }
-    a.action-link {
-      display: inline-block; text-decoration: none; background: #22c55e;
-      color: #052e16; font-weight: 700; padding: 8px 14px; border-radius: 8px; width: fit-content;
+    .toast.show { display: block; }
+    .toast-ok { background: #14532d; color: #dcfce7; border: 1px solid #22c55e; }
+    .toast-err { background: #7f1d1d; color: #fee2e2; border: 1px solid #ef4444; }
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 8px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
+    th { color: #94a3b8; font-weight: 600; }
+    .od-box { display: grid; gap: 10px; background: #0f172a; padding: 12px; border-radius: 10px; margin-top: 8px; }
+    .browser-list { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; margin-top: 8px; }
+    .browser-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: #1e293b; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
     }
-    .history-list { display: grid; gap: 8px; margin-top: 8px; }
-    .history-item {
-      padding: 10px 12px; background: #0f172a; border-radius: 8px; cursor: pointer;
-      display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem;
-    }
-    .history-item:hover { background: #172554; }
-    .muted { color: #94a3b8; }
+    .browser-item:hover { background: #334155; }
+    .muted { color: #94a3b8; font-size: 0.82rem; }
   </style>
 </head>
 <body>
   <div class="app">
     <div class="card">
-      <h1>QR & Barcode Scanner</h1>
-      <p class="sub">Scan with your camera or upload an image to fetch product or link details.</p>
+      <h1>QR & Barcode Data Collector</h1>
+      <p class="sub">Works on iOS & Android. Fill mandatory details below to unlock scanning.</p>
+    </div>
+
+    <!-- Step 1: Mandatory Fields -->
+    <div class="card">
+      <h2>
+        <span>1. Mandatory Details</span>
+        <span id="formBadge" class="status-pill pill-warn">Required</span>
+      </h2>
+      <form id="metaForm" onsubmit="saveMandatory(event)">
+        <div class="grid-form">
+          <div class="field">
+            <label>KC/KD/KP/KP+ Name <span class="req">*</span></label>
+            <input id="f_name" type="text" required placeholder="Enter name" />
+          </div>
+          <div class="field">
+            <label>State <span class="req">*</span></label>
+            <input id="f_state" type="text" required placeholder="e.g. Delhi" />
+          </div>
+          <div class="field">
+            <label>LMP Number <span class="req">*</span></label>
+            <input id="f_lmp" type="text" required placeholder="Enter LMP number" />
+          </div>
+          <div class="field">
+            <label>Sales Division <span class="req">*</span></label>
+            <input id="f_div" type="text" required placeholder="Enter sales division" />
+          </div>
+          <div class="field">
+            <label>Billed QTY <span class="req">*</span></label>
+            <input id="f_billed" type="number" min="0" required placeholder="0" />
+          </div>
+          <div class="field">
+            <label>Available QTY <span class="req">*</span></label>
+            <input id="f_avail" type="number" min="0" required placeholder="0" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label>Invoice Number <span class="req">*</span></label>
+            <input id="f_invoice" type="text" required placeholder="Enter invoice number" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="submit" id="saveMetaBtn" class="btn-primary">Save & Unlock Scanner</button>
+          <button type="button" id="editMetaBtn" class="btn-secondary" onclick="unlockForm()" style="display:none;">Edit Details</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Step 2: OneDrive Sync -->
+    <div class="card">
+      <h2>
+        <span>2. OneDrive Storage</span>
+        <span id="odBadge" class="status-pill pill-warn">Not Connected</span>
+      </h2>
+      <div class="od-box">
+        <div class="field">
+          <label>Azure App Client ID (for OneDrive login)</label>
+          <input id="odClientId" type="text" placeholder="Paste your Azure Client ID" />
+        </div>
+        <div class="btn-row" style="margin-top:4px;">
+          <button type="button" class="btn-primary" onclick="connectOneDrive()">Sign in to OneDrive</button>
+          <button type="button" id="odSignOutBtn" class="btn-secondary" onclick="signOutOneDrive()" style="display:none;">Sign Out</button>
+        </div>
+        <div id="odLinkedInfo" class="muted" style="display:none;"></div>
+        <div id="odFileControls" style="display:none;">
+          <div class="btn-row">
+            <button type="button" class="btn-success" onclick="createOneDriveFile()">Create New OneDrive Excel</button>
+            <button type="button" class="btn-secondary" onclick="browseOneDrive('root')">Browse / Pick Existing File</button>
+            <button type="button" class="btn-warning" onclick="syncToOneDrive()">Sync Now</button>
+          </div>
+          <div id="odBrowser" class="browser-list" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Scanner -->
+    <div class="card">
+      <h2>
+        <span>3. Scan QR / Barcode</span>
+        <span id="scanCountBadge" class="status-pill pill-info">0 Scanned</span>
+      </h2>
+      <div id="lockNotice" class="lock-msg">Please save all mandatory details in Step 1 before scanning.</div>
       <div id="reader"></div>
-      <div class="controls">
-        <button id="startBtn" class="btn-primary" onclick="startCamera()">Start Camera</button>
+      <div class="btn-row">
+        <button id="startBtn" class="btn-primary" onclick="startCamera()" disabled>Start Camera</button>
         <button id="stopBtn" class="btn-danger" onclick="stopCamera()" style="display:none;">Stop Camera</button>
-        <label class="file-label btn-secondary">
-          Upload Image
+        <label id="uploadLabel" class="file-btn btn-secondary" style="opacity:0.45; pointer-events:none;">
+          Upload / Photo
           <input type="file" id="fileInput" accept="image/*" onchange="scanFile(event)" />
         </label>
       </div>
-    </div>
-
-    <div id="resultCard" class="card result-box">
-      <div>
-        <span id="formatBadge" class="badge">CODE</span>
+      <div class="btn-row">
+        <input id="manualCode" type="text" placeholder="Or type/paste code manually..." style="flex:1; min-width:180px;" disabled />
+        <button id="manualBtn" class="btn-secondary" onclick="addManualCode()" disabled>Add</button>
       </div>
-      <div id="rawCode" class="raw-code"></div>
-      <div id="detailsBox" class="details">Fetching details...</div>
+      <div id="scanToast" class="toast"></div>
     </div>
 
+    <!-- Step 4: Data Table & Excel Download -->
     <div class="card">
-      <strong>Recent Scans</strong>
-      <div id="historyList" class="history-list">
-        <span class="muted">No scans yet.</span>
+      <h2>
+        <span>4. Scanned Data</span>
+        <button type="button" class="btn-success" onclick="downloadExcel()">Download Excel (.xlsx)</button>
+      </h2>
+      <div class="btn-row" style="margin-top:0; margin-bottom:8px;">
+        <button type="button" class="btn-danger" onclick="clearAllScans()">Clear All Rows</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Extracted Code</th>
+              <th>Name</th>
+              <th>State</th>
+              <th>LMP</th>
+              <th>Division</th>
+              <th>Billed</th>
+              <th>Avail</th>
+              <th>Invoice</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="dataBody">
+            <tr><td colspan="12" class="muted">No scans recorded yet.</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
 
   <script>
-    const html5QrCode = new Html5Qrcode("reader");
-    const resultCard = document.getElementById("resultCard");
-    const formatBadge = document.getElementById("formatBadge");
-    const rawCode = document.getElementById("rawCode");
-    const detailsBox = document.getElementById("detailsBox");
-    const historyList = document.getElementById("historyList");
-    const startBtn = document.getElementById("startBtn");
-    const stopBtn = document.getElementById("stopBtn");
+    const FORM_KEY = "rr_meta_v1";
+    const SCANS_KEY = "rr_scans_v1";
+    const OD_KEY = "rr_onedrive_v1";
 
+    let meta = JSON.parse(localStorage.getItem(FORM_KEY) || "null");
+    let scans = JSON.parse(localStorage.getItem(SCANS_KEY) || "[]");
+    let odState = JSON.parse(localStorage.getItem(OD_KEY) || "{}");
+
+    let html5QrCode = null;
     let isScanning = false;
-    let lastCode = "";
-    let history = JSON.parse(localStorage.getItem("scanHistory") || "[]");
+    let lastScanText = "";
+    let lastScanAt = 0;
+    let msalInstance = null;
+    let odAccount = null;
+
+    const fieldIds = ["f_name", "f_state", "f_lmp", "f_div", "f_billed", "f_avail", "f_invoice"];
+
+    function init() {
+      if (meta) {
+        document.getElementById("f_name").value = meta.name || "";
+        document.getElementById("f_state").value = meta.state || "";
+        document.getElementById("f_lmp").value = meta.lmp || "";
+        document.getElementById("f_div").value = meta.division || "";
+        document.getElementById("f_billed").value = meta.billedQty ?? "";
+        document.getElementById("f_avail").value = meta.availQty ?? "";
+        document.getElementById("f_invoice").value = meta.invoice || "";
+        setFormLocked(true);
+      }
+      if (odState.clientId) {
+        document.getElementById("odClientId").value = odState.clientId;
+        initMsal(odState.clientId);
+      }
+      renderTable();
+    }
+
+    function setFormLocked(locked) {
+      fieldIds.forEach(id => document.getElementById(id).disabled = locked);
+      document.getElementById("saveMetaBtn").style.display = locked ? "none" : "inline-flex";
+      document.getElementById("editMetaBtn").style.display = locked ? "inline-flex" : "none";
+      const badge = document.getElementById("formBadge");
+      badge.textContent = locked ? "Saved" : "Required";
+      badge.className = "status-pill " + (locked ? "pill-ok" : "pill-warn");
+
+      document.getElementById("lockNotice").style.display = locked ? "none" : "block";
+      document.getElementById("startBtn").disabled = !locked;
+      document.getElementById("manualCode").disabled = !locked;
+      document.getElementById("manualBtn").disabled = !locked;
+      const up = document.getElementById("uploadLabel");
+      up.style.opacity = locked ? "1" : "0.45";
+      up.style.pointerEvents = locked ? "auto" : "none";
+    }
+
+    function saveMandatory(e) {
+      e.preventDefault();
+      meta = {
+        name: document.getElementById("f_name").value.trim(),
+        state: document.getElementById("f_state").value.trim(),
+        lmp: document.getElementById("f_lmp").value.trim(),
+        division: document.getElementById("f_div").value.trim(),
+        billedQty: document.getElementById("f_billed").value.trim(),
+        availQty: document.getElementById("f_avail").value.trim(),
+        invoice: document.getElementById("f_invoice").value.trim()
+      };
+      localStorage.setItem(FORM_KEY, JSON.stringify(meta));
+      setFormLocked(true);
+      showToast("Mandatory details saved. Scanner unlocked!", true);
+    }
+
+    function unlockForm() {
+      setFormLocked(false);
+    }
+
+    function getScanner() {
+      if (!html5QrCode) {
+        const formats = [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.CODABAR,
+          Html5QrcodeSupportedFormats.DATA_MATRIX
+        ];
+        html5QrCode = new Html5Qrcode("reader", { formatsToSupport: formats, verbose: false });
+      }
+      return html5QrCode;
+    }
 
     async function startCamera() {
-      if (isScanning) return;
+      if (!meta || isScanning) return;
       try {
-        await html5QrCode.start(
+        const scanner = getScanner();
+        await scanner.start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 250, height: 180 } },
+          { fps: 12, qrbox: { width: 260, height: 180 }, aspectRatio: 1.333 },
           onScanSuccess
         );
         isScanning = true;
-        startBtn.style.display = "none";
-        stopBtn.style.display = "inline-flex";
+        document.getElementById("startBtn").style.display = "none";
+        document.getElementById("stopBtn").style.display = "inline-flex";
       } catch (err) {
-        alert("Camera access failed. Make sure you are on HTTPS and allow camera permission.\n\n" + err);
+        showToast("Camera error: Use HTTPS and allow camera permission. (" + err + ")", false);
       }
     }
 
     async function stopCamera() {
-      if (!isScanning) return;
+      if (!isScanning || !html5QrCode) return;
       await html5QrCode.stop();
       isScanning = false;
-      startBtn.style.display = "inline-flex";
-      stopBtn.style.display = "none";
+      document.getElementById("startBtn").style.display = "inline-flex";
+      document.getElementById("stopBtn").style.display = "none";
     }
 
     async function scanFile(event) {
       const file = event.target.files[0];
-      if (!file) return;
+      if (!file || !meta) return;
       if (isScanning) await stopCamera();
       try {
-        const decodedText = await html5QrCode.scanFile(file, true);
+        const scanner = getScanner();
+        const decodedText = await scanner.scanFile(file, true);
         onScanSuccess(decodedText, { result: { format: { formatName: "IMAGE_SCAN" } } });
       } catch (err) {
-        alert("Could not find a QR code or barcode in that image.");
+        showToast("Could not detect a clear QR or Barcode. Try zooming in closer to one box.", false);
       }
       event.target.value = "";
     }
 
-    async function onScanSuccess(decodedText, decodedResult) {
-      if (decodedText === lastCode) return;
-      lastCode = decodedText;
-      const format = decodedResult?.result?.format?.formatName || "SCANNED";
-
-      saveHistory(decodedText, format);
-      showResult(decodedText, format);
+    function addManualCode() {
+      const inp = document.getElementById("manualCode");
+      const val = inp.value.trim();
+      if (!val || !meta) return;
+      const isBarcode = /^\d{6,20}$/.test(val);
+      recordScan(val, isBarcode ? "Barcode" : "QR Code");
+      inp.value = "";
     }
 
-    function saveHistory(code, format) {
-      history = [{ code, format, time: new Date().toLocaleTimeString() }, ...history.filter(h => h.code !== code)].slice(0, 8);
-      localStorage.setItem("scanHistory", JSON.stringify(history));
-      renderHistory();
+    function onScanSuccess(decodedText, decodedResult) {
+      const now = Date.now();
+      if (decodedText === lastScanText && now - lastScanAt < 2500) return;
+      lastScanText = decodedText;
+      lastScanAt = now;
+
+      const rawFormat = decodedResult?.result?.format?.formatName || "UNKNOWN";
+      const codeType = rawFormat.includes("QR") ? "QR Code" : "Barcode (" + rawFormat + ")";
+      if (navigator.vibrate) navigator.vibrate(120);
+      recordScan(decodedText, codeType);
     }
 
-    function renderHistory() {
-      historyList.innerHTML = "";
-      if (!history.length) {
-        historyList.innerHTML = '<span class="muted">No scans yet.</span>';
+    function recordScan(code, codeType) {
+      const d = new Date();
+      const dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const timeStr = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
+
+      const row = {
+        id: d.getTime() + "_" + Math.random().toString(36).slice(2, 7),
+        Date: dateStr,
+        Time: timeStr,
+        CodeType: codeType,
+        ExtractedCode: code,
+        Name: meta.name,
+        State: meta.state,
+        LMPNumber: meta.lmp,
+        SalesDivision: meta.division,
+        BilledQTY: meta.billedQty,
+        AvailableQTY: meta.availQty,
+        InvoiceNumber: meta.invoice
+      };
+
+      scans.unshift(row);
+      localStorage.setItem(SCANS_KEY, JSON.stringify(scans));
+      renderTable();
+      showToast("Captured " + codeType + ": " + code, true);
+
+      if (odAccount && odState.fileId) {
+        syncToOneDrive(true);
+      }
+    }
+
+    function deleteRow(idx) {
+      scans.splice(idx, 1);
+      localStorage.setItem(SCANS_KEY, JSON.stringify(scans));
+      renderTable();
+    }
+
+    function clearAllScans() {
+      if (!scans.length) return;
+      if (!confirm("Clear all scanned rows from this device?")) return;
+      scans = [];
+      localStorage.setItem(SCANS_KEY, JSON.stringify(scans));
+      renderTable();
+    }
+
+    function renderTable() {
+      document.getElementById("scanCountBadge").textContent = scans.length + " Scanned";
+      const tbody = document.getElementById("dataBody");
+      tbody.innerHTML = "";
+      if (!scans.length) {
+        tbody.innerHTML = '<tr><td colspan="12" class="muted">No scans recorded yet.</td></tr>';
         return;
       }
-      history.forEach(item => {
-        const div = document.createElement("div");
-        div.className = "history-item";
-        const codeSpan = document.createElement("span");
-        codeSpan.textContent = item.code.length > 32 ? item.code.slice(0, 32) + "..." : item.code;
-        const metaSpan = document.createElement("span");
-        metaSpan.className = "muted";
-        metaSpan.textContent = item.time;
-        div.append(codeSpan, metaSpan);
-        div.onclick = () => showResult(item.code, item.format);
-        historyList.appendChild(div);
+      scans.forEach((r, i) => {
+        const tr = document.createElement("tr");
+        const vals = [r.Date, r.Time, r.CodeType, r.ExtractedCode, r.Name, r.State, r.LMPNumber, r.SalesDivision, r.BilledQTY, r.AvailableQTY, r.InvoiceNumber];
+        vals.forEach(v => {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        const actTd = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Del";
+        delBtn.className = "btn-danger";
+        delBtn.style.minHeight = "28px";
+        delBtn.style.padding = "4px 8px";
+        delBtn.onclick = () => deleteRow(i);
+        actTd.appendChild(delBtn);
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
       });
     }
 
-    async function showResult(code, format) {
-      resultCard.classList.add("visible");
-      formatBadge.textContent = format;
-      rawCode.textContent = code;
-      detailsBox.textContent = "Looking up details...";
-
-      if (/^https?:\/\//i.test(code)) {
-        detailsBox.innerHTML = "";
-        const msg = document.createElement("div");
-        msg.textContent = "Website URL detected:";
-        const link = document.createElement("a");
-        link.href = code;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.className = "action-link";
-        link.textContent = "Open Link";
-        detailsBox.append(msg, link);
-        return;
-      }
-
-      if (/^\d{8,14}$/.test(code)) {
-        try {
-          const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json`);
-          const data = await res.json();
-          if (data.status === 1 && data.product) {
-            const p = data.product;
-            detailsBox.innerHTML = "";
-            if (p.image_front_small_url) {
-              const img = document.createElement("img");
-              img.src = p.image_front_small_url;
-              img.className = "product-img";
-              detailsBox.appendChild(img);
-            }
-            addLine("Product", p.product_name || "Unknown");
-            if (p.brands) addLine("Brand", p.brands);
-            if (p.quantity) addLine("Quantity", p.quantity);
-            if (p.nutriscore_grade) addLine("Nutri-Score", p.nutriscore_grade.toUpperCase());
-            if (p.ingredients_text) addLine("Ingredients", p.ingredients_text);
-            return;
-          }
-        } catch (_) {}
-
-        try {
-          const res = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${code}&format=json&jscmd=data`);
-          const data = await res.json();
-          const book = data[`ISBN:${code}`];
-          if (book) {
-            detailsBox.innerHTML = "";
-            if (book.cover?.medium) {
-              const img = document.createElement("img");
-              img.src = book.cover.medium;
-              img.className = "product-img";
-              detailsBox.appendChild(img);
-            }
-            addLine("Book Title", book.title || "Unknown");
-            if (book.authors) addLine("Authors", book.authors.map(a => a.name).join(", "));
-            if (book.publishers) addLine("Publisher", book.publishers.map(p => p.name).join(", "));
-            return;
-          }
-        } catch (_) {}
-
-        detailsBox.innerHTML = "";
-        const msg = document.createElement("div");
-        msg.textContent = "Barcode not in Open Food Facts or Open Library. Search online:";
-        const link = document.createElement("a");
-        link.href = `https://www.google.com/search?q=${encodeURIComponent(code)}`;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.className = "action-link";
-        link.textContent = "Search Barcode on Google";
-        detailsBox.append(msg, link);
-        return;
-      }
-
-      detailsBox.textContent = "Decoded text content shown above.";
+    function getExportRows() {
+      return scans.map(r => ({
+        "Date": r.Date,
+        "Time": r.Time,
+        "Code Type": r.CodeType,
+        "Extracted Code": r.ExtractedCode,
+        "KC/KD/KP/KP+ Name": r.Name,
+        "State": r.State,
+        "LMP Number": r.LMPNumber,
+        "Sales Division": r.SalesDivision,
+        "Billed QTY": r.BilledQTY,
+        "Available QTY": r.AvailableQTY,
+        "Invoice Number": r.InvoiceNumber
+      }));
     }
 
-    function addLine(label, value) {
-      const div = document.createElement("div");
-      const strong = document.createElement("strong");
-      strong.textContent = label + ": ";
-      div.append(strong, document.createTextNode(value));
-      detailsBox.appendChild(div);
+    function downloadExcel() {
+      if (!scans.length) {
+        showToast("Scan at least one QR or Barcode before downloading.", false);
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(getExportRows());
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Scans");
+      const d = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `QR_Barcode_Data_${d}.xlsx`);
     }
 
-    renderHistory();
+    function showToast(msg, ok) {
+      const t = document.getElementById("scanToast");
+      t.textContent = msg;
+      t.className = "toast show " + (ok ? "toast-ok" : "toast-err");
+    }
+
+    // --- OneDrive MSAL + Microsoft Graph ---
+    function initMsal(clientId) {
+      if (!clientId) return;
+      msalInstance = new msal.PublicClientApplication({
+        auth: {
+          clientId: clientId,
+          authority: "https://login.microsoftonline.com/common",
+          redirectUri: window.location.origin + window.location.pathname
+        },
+        cache: { cacheLocation: "localStorage" }
+      });
+      const accounts = msalInstance.getAllAccounts();
+      if (accounts.length > 0) {
+        odAccount = accounts[0];
+        updateOdUi();
+      }
+    }
+
+    async function connectOneDrive() {
+      const cid = document.getElementById("odClientId").value.trim();
+      if (!cid) {
+        showToast("Please paste your Azure App Client ID first.", false);
+        return;
+      }
+      odState.clientId = cid;
+      localStorage.setItem(OD_KEY, JSON.stringify(odState));
+      initMsal(cid);
+      try {
+        const res = await msalInstance.loginPopup({ scopes: ["User.Read", "Files.ReadWrite"] });
+        odAccount = res.account;
+        updateOdUi();
+        showToast("Signed in to OneDrive as " + odAccount.username, true);
+      } catch (err) {
+        showToast("OneDrive sign-in failed: " + err.message, false);
+      }
+    }
+
+    function signOutOneDrive() {
+      odAccount = null;
+      odState.fileId = null;
+      odState.fileName = null;
+      localStorage.setItem(OD_KEY, JSON.stringify(odState));
+      if (msalInstance) msalInstance.logoutPopup().catch(() => {});
+      updateOdUi();
+    }
+
+    function updateOdUi() {
+      const badge = document.getElementById("odBadge");
+      const info = document.getElementById("odLinkedInfo");
+      const ctrls = document.getElementById("odFileControls");
+      const outBtn = document.getElementById("odSignOutBtn");
+      if (odAccount) {
+        badge.textContent = "Connected";
+        badge.className = "status-pill pill-ok";
+        info.style.display = "block";
+        info.textContent = "Signed in: " + odAccount.username + (odState.fileName ? " | Linked file: " + odState.fileName : " | No file linked yet");
+        ctrls.style.display = "block";
+        outBtn.style.display = "inline-flex";
+      } else {
+        badge.textContent = "Not Connected";
+        badge.className = "status-pill pill-warn";
+        info.style.display = "none";
+        ctrls.style.display = "none";
+        outBtn.style.display = "none";
+      }
+    }
+
+    async function getToken() {
+      const req = { scopes: ["Files.ReadWrite"], account: odAccount };
+      try {
+        const res = await msalInstance.acquireTokenSilent(req);
+        return res.accessToken;
+      } catch {
+        const res = await msalInstance.acquireTokenPopup(req);
+        return res.accessToken;
+      }
+    }
+
+    async function createOneDriveFile() {
+      const name = prompt("Enter new Excel filename for OneDrive:", "RR_Kabel_Scans.xlsx");
+      if (!name) return;
+      const finalName = name.endsWith(".xlsx") ? name : name + ".xlsx";
+      try {
+        const token = await getToken();
+        const ws = XLSX.utils.json_to_sheet(getExportRows().length ? getExportRows() : [{ "Date": "", "Time": "", "Code Type": "", "Extracted Code": "" }]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Scans");
+        const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+        const res = await fetch(`https://graph.microsoft.com/v1.0/me/drive/root:/${encodeURIComponent(finalName)}:/content`, {
+          method: "PUT",
+          headers: { Authorization: "Bearer " + token, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+          body: buf
+        });
+        const item = await res.json();
+        if (!res.ok) throw new Error(item.error?.message || "Upload failed");
+        odState.fileId = item.id;
+        odState.fileName = item.name;
+        localStorage.setItem(OD_KEY, JSON.stringify(odState));
+        updateOdUi();
+        showToast("Created & linked OneDrive file: " + item.name, true);
+      } catch (err) {
+        showToast("OneDrive error: " + err.message, false);
+      }
+    }
+
+    async function browseOneDrive(folderId) {
+      const box = document.getElementById("odBrowser");
+      box.style.display = "grid";
+      box.innerHTML = '<span class="muted">Loading OneDrive items...</span>';
+      try {
+        const token = await getToken();
+        const url = folderId === "root"
+          ? "https://graph.microsoft.com/v1.0/me/drive/root/children?$select=id,name,folder,file"
+          : `https://graph.microsoft.com/v1.0/me/drive/items/${folderId}/children?$select=id,name,folder,file`;
+        const res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+        const data = await res.json();
+        box.innerHTML = "";
+        if (folderId !== "root") {
+          const back = document.createElement("div");
+          back.className = "browser-item";
+          back.textContent = "⬅ Back to OneDrive Root";
+          back.onclick = () => browseOneDrive("root");
+          box.appendChild(back);
+        }
+        (data.value || []).forEach(item => {
+          if (!item.folder && !item.name.toLowerCase().endsWith(".xlsx")) return;
+          const div = document.createElement("div");
+          div.className = "browser-item";
+          div.textContent = (item.folder ? "📁 " : "📊 ") + item.name;
+          div.onclick = () => {
+            if (item.folder) {
+              browseOneDrive(item.id);
+            } else {
+              odState.fileId = item.id;
+              odState.fileName = item.name;
+              localStorage.setItem(OD_KEY, JSON.stringify(odState));
+              box.style.display = "none";
+              updateOdUi();
+              showToast("Linked OneDrive file: " + item.name, true);
+            }
+          };
+          box.appendChild(div);
+        });
+      } catch (err) {
+        box.innerHTML = '<span class="muted">Failed to load: ' + err.message + '</span>';
+      }
+    }
+
+    async function syncToOneDrive(silent) {
+      if (!odAccount || !odState.fileId) {
+        if (!silent) showToast("Sign in and create or pick a OneDrive Excel file first.", false);
+        return;
+      }
+      try {
+        const token = await getToken();
+        const dl = await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${odState.fileId}/content`, {
+          headers: { Authorization: "Bearer " + token }
+        });
+        let existing = [];
+        if (dl.ok) {
+          const arr = await dl.arrayBuffer();
+          const wbOld = XLSX.read(arr, { type: "array" });
+          const firstSheet = wbOld.SheetNames[0];
+          if (firstSheet) existing = XLSX.utils.sheet_to_json(wbOld.Sheets[firstSheet]);
+        }
+        const current = getExportRows();
+        const seen = new Set(existing.map(r => `${r["Date"]}|${r["Time"]}|${r["Extracted Code"]}`));
+        const merged = [...existing];
+        current.forEach(r => {
+          const key = `${r["Date"]}|${r["Time"]}|${r["Extracted Code"]}`;
+          if (!seen.has(key)) merged.push(r);
+        });
+        const ws = XLSX.utils.json_to_sheet(merged);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Scans");
+        const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+        const up = await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${odState.fileId}/content`, {
+          method: "PUT",
+          headers: { Authorization: "Bearer " + token, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+          body: buf
+        });
+        if (!up.ok) throw new Error("Sync upload failed");
+        if (!silent) showToast("Synced " + merged.length + " total rows to OneDrive!", true);
+      } catch (err) {
+        if (!silent) showToast("Sync error: " + err.message, false);
+      }
+    }
+
+    init();
   </script>
 </body>
 </html>
