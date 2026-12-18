@@ -10,7 +10,6 @@ app = Flask(__name__)
 def detect_device_info(user_agent: str) -> dict:
     ua = (user_agent or "").lower()
 
-    # OS detection
     if "iphone" in ua or "ipad" in ua or "ipod" in ua:
         os_name = "iOS"
     elif "android" in ua:
@@ -26,7 +25,6 @@ def detect_device_info(user_agent: str) -> dict:
     else:
         os_name = "Unknown OS"
 
-    # Device type detection
     if "ipad" in ua or ("android" in ua and "mobile" not in ua) or "tablet" in ua:
         device_type = "Tablet"
     elif "mobile" in ua or "iphone" in ua or "ipod" in ua:
@@ -34,7 +32,6 @@ def detect_device_info(user_agent: str) -> dict:
     else:
         device_type = "Laptop / Desktop"
 
-    # Browser detection
     if "edg/" in ua or "edga/" in ua or "edgios/" in ua:
         browser = "Edge"
     elif "firefox" in ua or "fxios" in ua:
