@@ -321,6 +321,12 @@
         </label>
       </div>
 
+      <div class="btn-row stack-mobile">
+        <button id="bulkBtn" class="btn-primary" onclick="toggleBulkScan()" disabled>Start Bulk Scan</button>
+        <button id="stopBulkBtn" class="btn-danger" onclick="stopBulkScan()" style="display:none;">Stop Bulk Scan</button>
+        <span id="bulkPill" class="status-pill pill-info" style="display:none;">Bulk: 0 saved • 0 duplicates blocked</span>
+      </div>
+
       <div class="btn-row">
         <select id="manualType" style="width:auto; flex:0 0 auto;" disabled>
           <option value="BARCODE">Barcode</option>
@@ -331,6 +337,22 @@
       </div>
 
       <div id="scanToast" class="toast"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Bulk Entry</span>
+        <span class="status-pill pill-info">Paste pairs</span>
+      </h2>
+      <p class="sub">Paste one pair per line as <code>BARCODE,QRCODE</code> (comma or tab separated). Rows that duplicate a barcode or QR code already saved are blocked, and invalid lines are skipped.</p>
+      <div class="field">
+        <label>Barcode, QR Code pairs</label>
+        <textarea id="bulkPaste" rows="6" placeholder="1234567890123,QR-ABC-001&#10;9876543210987,QR-XYZ-002" style="width:100%; min-width:0; padding:11px 12px; border-radius:10px; border:1px solid #475569; background:#0f172a; color:#f8fafc; font-size:16px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace;"></textarea>
+      </div>
+      <div class="btn-row stack-mobile">
+        <button type="button" class="btn-primary" onclick="addBulkRows()">Add Bulk Rows</button>
+        <button type="button" class="btn-secondary" onclick="clearBulkPaste()">Clear</button>
+      </div>
     </div>
 
     <div class="card">
@@ -386,6 +408,11 @@
     let pendingBarcode = "";
     let pendingBarcodeCount = 0;
     let pendingBarcodeTime = 0;
+
+    // Bulk Scan mode state
+    let bulkMode = false;
+    let bulkSaved = 0;
+    let bulkBlocked = 0;
 
     const fieldIds = ["f_name", "f_state", "f_lmp", "f_div", "f_billed", "f_avail", "f_invoice"];
 
@@ -465,6 +492,8 @@
 
       document.getElementById("lockNotice").style.display = locked ? "none" : "block";
       document.getElementById("startBtn").disabled = !locked;
+      document.getElementById("bulkBtn").disabled = !locked;
+      if (!locked && bulkMode) stopBulkScan();
       document.getElementById("manualType").disabled = !locked;
       document.getElementById("manualCode").disabled = !locked;
       document.getElementById("manualBtn").disabled = !locked;
@@ -636,6 +665,14 @@
       const val = inp.value.trim();
       if (!val || !meta) return;
       const type = document.getElementById("manualType").value;
+      // Block a code that is already saved, before it enters the box.
+      const dup = type === "QR" ? findDuplicate("", val) : findDuplicate(val, "");
+      if (dup) {
+        if (bulkMode) { bulkBlocked++; updateBulkPill(); }
+        duplicateToast(dup);
+        inp.value = "";
+        return;
+      }
       if (type === "QR") curQr = val;
       else curBarcode = val;
       inp.value = "";
@@ -663,8 +700,115 @@
       renderCurrentBox();
     }
 
+    // Duplicate blocking: codes are compared exactly (case-sensitive)
+    // after trimming whitespace. A row is a duplicate if its non-empty
+    // Barcode already appears in a saved row, its non-empty QR Code
+    // already appears, or the exact (Barcode, QRCode) pair already
+    // appears. Returns "barcode", "qr", "pair", or null.
+    function normCode(v) {
+      return (v || "").trim();
+    }
+
+    function findDuplicate(barcode, qr) {
+      const b = normCode(barcode);
+      const q = normCode(qr);
+      if (b && scans.some(r => normCode(r.Barcode) === b)) return "barcode";
+      if (q && scans.some(r => normCode(r.QRCode) === q)) return "qr";
+      if (b && q && scans.some(r => normCode(r.Barcode) === b && normCode(r.QRCode) === q)) return "pair";
+      return null;
+    }
+
+    function duplicateToast(kind) {
+      if (kind === "barcode") showToast("Duplicate barcode already scanned", false);
+      else if (kind === "qr") showToast("Duplicate QR code already scanned", false);
+      else showToast("Duplicate barcode / QR pair already scanned", false);
+    }
+
+    function updateBulkPill() {
+      const p = document.getElementById("bulkPill");
+      if (!p) return;
+      p.style.display = bulkMode ? "inline-block" : "none";
+      p.textContent = "Bulk: " + bulkSaved + " saved • " + bulkBlocked + " duplicates blocked";
+    }
+
+    function toggleBulkScan() {
+      if (bulkMode) { stopBulkScan(); return; }
+      if (!meta) { showToast("Save the mandatory details first.", false); return; }
+      bulkMode = true;
+      bulkSaved = 0;
+      bulkBlocked = 0;
+      document.getElementById("autoSaveChk").checked = true;
+      document.getElementById("bulkBtn").textContent = "Bulk Scan: On";
+      document.getElementById("stopBulkBtn").style.display = "inline-flex";
+      updateBulkPill();
+      showToast("Bulk Scan on — keep scanning, each pair saves automatically.", true);
+      if (!isScanning) startCamera();
+    }
+
+    function stopBulkScan() {
+      if (!bulkMode) return;
+      bulkMode = false;
+      document.getElementById("bulkBtn").textContent = "Start Bulk Scan";
+      document.getElementById("stopBulkBtn").style.display = "none";
+      updateBulkPill();
+      if (isScanning) stopCamera();
+      showToast("Bulk scan stopped — " + bulkSaved + " saved • " + bulkBlocked + " duplicates blocked", true);
+    }
+
+    function clearBulkPaste() {
+      document.getElementById("bulkPaste").value = "";
+    }
+
+    function addBulkRows() {
+      if (!meta) { showToast("Save the mandatory details first.", false); return; }
+      const text = document.getElementById("bulkPaste").value || "";
+      const lines = text.split(/\r?\n/);
+      let added = 0, duplicates = 0, invalid = 0;
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const parts = line.split(/[,\t]/).map(s => s.trim());
+        const barcode = parts[0] || "";
+        const qr = parts[1] || "";
+        if (!barcode || !qr) { invalid++; continue; }
+        if (scans.length >= 5000) { invalid++; continue; }
+        if (findDuplicate(barcode, qr)) { duplicates++; continue; }
+        const d = new Date();
+        const dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        const timeStr = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
+        scans.push({
+          Date: dateStr,
+          Time: timeStr,
+          Barcode: barcode,
+          QRCode: qr,
+          Name: meta.name,
+          State: meta.state,
+          LMPNumber: meta.lmp,
+          SalesDivision: meta.division,
+          BilledQTY: meta.billedQty,
+          AvailableQTY: meta.availQty,
+          InvoiceNumber: meta.invoice,
+          Device: runtimeDevice.device_type,
+          OS: runtimeDevice.os
+        });
+        added++;
+      }
+      localStorage.setItem(SCANS_KEY, JSON.stringify(scans));
+      document.getElementById("bulkPaste").value = "";
+      renderTable();
+      showToast("Added " + added + " rows • " + duplicates + " duplicates blocked • " + invalid + " invalid line" + (invalid === 1 ? "" : "s"), added > 0);
+    }
+
     function commitCurrentBox() {
       if (!meta || (!curBarcode && !curQr)) return;
+      curBarcode = normCode(curBarcode);
+      curQr = normCode(curQr);
+      const dup = findDuplicate(curBarcode, curQr);
+      if (dup) {
+        if (bulkMode) { bulkBlocked++; updateBulkPill(); }
+        duplicateToast(dup);
+        clearCurrentBox();
+        return;
+      }
       const d = new Date();
       const dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       const timeStr = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
@@ -686,6 +830,7 @@
       });
 
       localStorage.setItem(SCANS_KEY, JSON.stringify(scans));
+      if (bulkMode) { bulkSaved++; updateBulkPill(); }
       showToast("Saved row! Barcode: " + (curBarcode || "-") + " | QR: " + (curQr || "-"), true);
       clearCurrentBox();
       renderTable();
@@ -746,6 +891,8 @@
           body: JSON.stringify({ rows: scans })
         });
         if (!res.ok) throw new Error("Export failed");
+        const exported = parseInt(res.headers.get("X-Rows-Exported") || "0", 10);
+        const removed = parseInt(res.headers.get("X-Duplicates-Removed") || "0", 10);
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -755,6 +902,9 @@
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
+        if (removed > 0) {
+          showToast("Exported " + exported + " rows — " + removed + " duplicate row" + (removed === 1 ? "" : "s") + " removed", true);
+        }
       } catch (err) {
         showToast("Excel export error: " + err.message, false);
       }
