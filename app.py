@@ -55,6 +55,45 @@ def _cell(value) -> str:
     return str(value)[:MAX_CELL_CHARS]
 
 
+def _norm_code(value) -> str:
+    """Normalise a scanned code for duplicate comparison: trim whitespace,
+    compare exactly (case-sensitive) after trimming."""
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _dedupe_rows(rows):
+    """Drop duplicate scan rows, keeping the first occurrence.
+
+    A row is a duplicate if its non-empty Barcode already appeared, or
+    its non-empty QR Code already appeared, or the exact (Barcode,
+    QRCode) pair already appeared. Returns (unique_rows, removed_count).
+    """
+    seen_barcodes = set()
+    seen_qrs = set()
+    seen_pairs = set()
+    unique = []
+    removed = 0
+    for row in rows:
+        barcode = _norm_code(row.get("Barcode", ""))
+        qr = _norm_code(row.get("QRCode", ""))
+        pair = (barcode, qr)
+        if (barcode and barcode in seen_barcodes) or \
+                (qr and qr in seen_qrs) or \
+                (barcode and qr and pair in seen_pairs):
+            removed += 1
+            continue
+        if barcode:
+            seen_barcodes.add(barcode)
+        if qr:
+            seen_qrs.add(qr)
+        if barcode and qr:
+            seen_pairs.add(pair)
+        unique.append(row)
+    return unique, removed
+
+
 @app.route("/")
 def index():
     info = detect_device_info(request.headers.get("User-Agent", ""))
@@ -80,6 +119,10 @@ def export_excel():
     for row in rows:
         if not isinstance(row, dict):
             return jsonify({"error": "Each row must be an object"}), 400
+
+    # Drop duplicate rows (same Barcode, same QR Code, or same pair),
+    # keeping the first occurrence of each.
+    rows, duplicates_removed = _dedupe_rows(rows)
 
     headers = [
         "Date",
@@ -142,12 +185,15 @@ def export_excel():
         return jsonify({"error": "Failed to generate Excel file"}), 500
 
     filename = f"QR_Barcode_Data_{datetime.now(timezone.utc).strftime('%Y-%m-%d')}.xlsx"
-    return send_file(
+    response = send_file(
         output,
         as_attachment=True,
         download_name=filename,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
+    response.headers["X-Rows-Exported"] = str(len(rows))
+    response.headers["X-Duplicates-Removed"] = str(duplicates_removed)
+    return response
 
 
 if __name__ == "__main__":

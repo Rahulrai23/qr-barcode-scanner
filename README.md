@@ -16,6 +16,26 @@ Number, Device and OS.
   `POST /api/export-excel`, which returns an `.xlsx` file.
 - `GET /health` returns `{"status": "ok"}`.
 
+## Bulk Scan and duplicate blocking
+
+- **Bulk Scan mode** (button in the Scan card): keeps the live scanner
+  running and auto-saves each scanned pair straight away, ready for the
+  next one. A live pill shows how many rows were saved and how many
+  duplicates were blocked. Stop Bulk Scan ends the mode with a summary.
+- **Bulk Entry** (card after the Scan card): paste one pair per line as
+  `BARCODE,QRCODE` (comma or tab separated) and press Add Bulk Rows.
+  Valid new rows are added with the saved mandatory details; invalid
+  lines are skipped and counted in the summary toast.
+- **Duplicates are blocked everywhere** — single scan, manual entry,
+  bulk scan and bulk paste, and again on export. A code is compared
+  exactly (case-sensitive) after trimming whitespace. A row is a
+  duplicate if its non-empty Barcode, its non-empty QR Code, or the
+  exact (Barcode, QR Code) pair was already saved. Blocked rows are
+  not saved, and the app says which code duplicated.
+- On export, the server dedupes once more before building the workbook
+  and reports `X-Rows-Exported` and `X-Duplicates-Removed` headers;
+  the page toasts how many duplicate rows were removed, if any.
+
 ## Run locally
 
 ```bash
